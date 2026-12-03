@@ -42,6 +42,7 @@ pub fn start(app: AppHandle, phase: String) {
             "auto" => automations(&app, &mut report).await,
             "lives" => lives_phase(&app, &mut report).await,
             "hunt" => hunt_phase(&app, &mut report).await,
+            "huntlive" => hunt_live(&app, &mut report).await,
             other => report.check(false, format!("fase desconhecida: {other}")),
         }
         let path = deck::data_dir(&app).join(format!("selftest-{phase}.txt"));
@@ -684,4 +685,26 @@ async fn hunt_phase(app: &AppHandle, report: &mut Report) {
     report.check(wait_loaded(app, id).await, "desligar reabre a conta");
     let off = eval(app, id, "return !!window.__pokeidleHunt").await;
     report.check(off.as_ref().is_ok_and(|v| v == false), format!("desligada, a extensão some ({off:?})"));
+}
+
+/// A /hunt com as contas de verdade (DECK_DATA_DIR na pasta do app): não muda nada, só olha a 1ª conta.
+async fn hunt_live(app: &AppHandle, report: &mut Report) {
+    report.check(crate::hunt::installed_version(app).is_some(), format!("versão instalada: {:?}", crate::hunt::installed_version(app)));
+    let id = app.state::<deck::Deck>().accounts()[0].id;
+    report.check(wait_loaded(app, id).await, "a conta carregou o jogo");
+    tokio::time::sleep(Duration::from_secs(25)).await;
+    let probe = eval(
+        app,
+        id,
+        r#"const P = window.__pokeidleHunt || {};
+        const corrida = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(() => r('demorou'), ms))]);
+        const pronto = await corrida(Promise.resolve(P.jogoPronto).then(() => 'pronto', (e) => 'erro ' + e), 10000);
+        const jogo = P.carregarJogo ? await corrida(P.carregarJogo().then((x) => 'ok ' + x.especies.size, (e) => 'erro ' + (e && e.message || e)), 20000) : 'sem carregarJogo';
+        const card = document.getElementById('ativo-card');
+        return { pronto, jogo, card: !!card, vazio: card ? card.classList.contains('vazio') : null, painel: !!document.getElementById('p-ativo'),
+          nome: card?.querySelector('.ativo-nome')?.textContent || null, botao: !!document.querySelector('.pih-barra'),
+          aviso: document.querySelector('.pih-aviso')?.innerText || null, idioma: navigator.language, ws: window.WebSocket.name, recebeu: (() => { let r = []; P.on && P.on('welcome', () => r.push('welcome')); P.on && P.on('estado', (e) => r.push('estado ' + Object.keys(e || {}).length)); return r; })(), erros: window.__huntErros || null, raf: await new Promise((r) => { let ok = false; requestAnimationFrame(() => { ok = true; r('raf ok'); }); setTimeout(() => ok || r('raf parado'), 2000); }), visivel: document.visibilityState };"#,
+    )
+    .await;
+    report.check(probe.as_ref().is_ok_and(|v| v["botao"] == true), format!("o botão /hunt aparece ({probe:?})"));
 }

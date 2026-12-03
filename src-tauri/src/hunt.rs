@@ -112,7 +112,13 @@ fn read_bundle(dir: &Path) -> Result<Bundle, String> {
             for file in &entry.js {
                 // No Windows os scripts de início entram também nos iframes (Cloudflare, anúncios): a extensão
                 // inteira rodaria em cada um. Os arquivos dela são IIFEs, então o bloco não muda o escopo.
-                scripts.push(format!("if (window.top === window) {{\n{}\n}}", read(file)?));
+                // Um script que quebra não derruba os outros, e o erro fica em `__huntErros` (e no log do
+                // console) para saber qual foi.
+                scripts.push(format!(
+                    "if (window.top === window) {{ try {{\n{}\n}} catch (e) {{ (window.__huntErros ||= []).push({} + ': ' + (e && e.stack || e)); console.error('[deck] /hunt', e); }} }}",
+                    read(file)?,
+                    serde_json::to_string(file).unwrap_or_default()
+                ));
             }
         }
     }

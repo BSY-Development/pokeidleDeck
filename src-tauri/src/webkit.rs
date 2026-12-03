@@ -51,8 +51,10 @@ pub fn prepare<R: Runtime>(_app: &AppHandle, builder: WebviewBuilder<R>, store: 
 }
 
 /// Depois de criada: com `keep_running_hidden`, o WebKit também deixa de olhar se a janela está coberta.
+/// Sem isso a página do jogo coberta por outra janela fica "hidden" e sem `requestAnimationFrame`, e o
+/// que depende dele para no lugar (o botão da /hunt não aparece).
 pub fn attach(webview: &Webview, page: Page) {
-    if page.keep_running_hidden && page.autoplay {
+    if page.keep_running_hidden {
         disable_occlusion_detection(webview);
     }
 }

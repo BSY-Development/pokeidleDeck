@@ -1,5 +1,5 @@
 //! As contas: a webview de cada uma e o que se faz com ela. Adicionar, restaurar e ligar podem vir de fora
-//! da main thread (`deck::off_main`), por isso atualizam o deck com `refresh_later`.
+//! da main thread no Windows (`deck::create_pages`), por isso atualizam o deck com `refresh_later`.
 
 use crate::{
     automation, lives,
@@ -17,11 +17,11 @@ use tauri::{
     webview::{NewWindowResponse, PageLoadEvent},
     AppHandle, LogicalPosition, LogicalSize, Manager, Webview, WebviewBuilder, WebviewUrl, WebviewWindowBuilder, Window,
 };
+use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind, MessageDialogResult};
+use uuid::Uuid;
 
 /// Numera as janelas que o jogo abre (cada uma precisa de um rótulo próprio).
 static POPUPS: AtomicU32 = AtomicU32::new(0);
-use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind, MessageDialogResult};
-use uuid::Uuid;
 
 pub const GAME_URL: &str = "https://pokeidle.io/app";
 /// Safari de verdade: com o user agent padrão do WKWebView alguns sites servem uma versão capada.
